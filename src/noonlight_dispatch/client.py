@@ -156,8 +156,9 @@ class NoonlightClient:
 
         Noonlight's wire-format quirks are applied here: the phone is sent as
         digits with a country code but no leading ``+`` (``+12025550142`` is
-        rejected, ``12025550142`` is accepted), and the state must be the
-        uppercase 2-letter code.
+        rejected, ``12025550142`` is accepted), the state must be the uppercase
+        2-letter code, and the ZIP is sent as 5 digits (a ZIP+4 such as
+        ``98501-1234`` is rejected with a 400).
         """
         payload: dict[str, Any] = {
             "name": name,
@@ -168,7 +169,7 @@ class NoonlightClient:
                     "line1": address,
                     "city": city,
                     "state": state.strip().upper(),
-                    "zip": zip_code,
+                    "zip": "".join(ch for ch in zip_code if ch.isdigit())[:5],
                 }
             },
         }

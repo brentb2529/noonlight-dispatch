@@ -154,3 +154,32 @@ async def test_cancel_alarm_posts_canceled_status():
     assert json.loads(route.calls.last.request.content) == {
         "status": "CANCELED"
     }
+
+
+@respx.mock
+async def test_create_alarm_normalizes_wire_format():
+    """Phone, state, and ZIP are sent in Noonlight's required wire format."""
+    route = respx.post(_ALARMS).mock(
+        return_value=Response(201, json={"id": "a1", "status": "ACTIVE"})
+    )
+
+    await _client().create_alarm(
+        services=["police", "fire"],
+        name="Jane Doe",
+        phone="+1 (202) 555-0142",
+        address="1 Test St",
+        city="Springfield",
+        state="va",
+        zip_code="98501-1234",
+        instructions="Front door",
+        owner_id="site-a",
+    )
+
+    payload = json.loads(route.calls.last.request.content)
+    assert payload["phone"] == "12025550142"  # digits, no leading '+'
+    address = payload["location"]["address"]
+    assert address["state"] == "VA"  # uppercased
+    assert address["zip"] == "98501"  # 5-digit (ZIP+4 truncated)
+    assert payload["services"] == {"police": True, "fire": True}
+    assert payload["instructions"] == {"entry": "Front door"}
+    assert payload["owner_id"] == "site-a"
